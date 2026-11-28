@@ -215,12 +215,12 @@ Versión: V49. Caché: hoy-cache-v55.
 - No se altera el sistema de conteo mensual.
 
 
-HOY V50 — actualización incremental sobre el archivo HOY_V49(1).zip recibido
-- Versión declarada en la aplicación y en el manifiesto: V50.
+HOY V51 — actualización incremental sobre el archivo HOY_V49(1).zip recibido
+- Versión declarada en la aplicación y en el manifiesto: V51.
 - Se conserva la clave de almacenamiento hoy-data-v1.
 - Service Worker actualizado a hoy-cache-v56.
 
-CAMBIOS V50
+CAMBIOS V51
 1. Calendario: el nombre de una misión vinculada abre directamente su misión. El nombre de un elemento de calendario abre directamente un proyecto si coincide exactamente con el nombre de un proyecto existente. Los nombres de núcleos no tienen navegación directa.
 2. Carpetas de proyectos: los contadores de General, Sin carpeta y cada carpeta cuentan solo misiones activas; excluyen misiones completadas y archivadas. No se borran ni modifican misiones.
 3. Tu atención: se programan recordatorios internos cada 4 días para revisar Ideas, cada 10 días para ordenar el espacio de trabajo y cada 8 días el mensaje motivacional elegido. Se muestran con identidad del perrito.

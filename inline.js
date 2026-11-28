@@ -1,12 +1,13 @@
-
-
 const KEY='hoy-data-v1';
-const APP_VERSION='V50';
+const APP_VERSION='V51';
 // Interruptor técnico en este archivo: false oculta Calendario para todos los usuarios.
 // No borra datos; al volver a true, el calendario reaparece.
 const HOY_CONFIG={modules:{calendarEnabled:true}};
 function calendarIsAvailable(){return HOY_CONFIG.modules.calendarEnabled;}
 const APP_RELEASE_DATE='28/11/2026';
+let dataIntegrityError=false;
+const DATA_BACKUP_KEY='hoy-data-v1-backup';
+const DATA_BACKUP_AT_KEY='hoy-data-v1-backup-at';
 const cores=[['tomas','TOMÁS','Cuerpo · Mente · Alma','tom','◉'],['asoka','ASOKA','Música · Videoclips','aso','♫'],['ruby','RUBY','Grupo · Eventos · Contenido','rub','✳'],['godd','GODD','Ropa · Merchandising','god','◇']];
 let data=read(),tab='today',currentCore=null,currentProject=null,currentMission=null;
 if(!Array.isArray(data.missions))data.missions=[];if(!Array.isArray(data.missionFolders))data.missionFolders=[];if(!Array.isArray(data.projectMissionFolders))data.projectMissionFolders=[];if(!Array.isArray(data.sessions))data.sessions=[];if(!Array.isArray(data.tasks))data.tasks=[];if(!Array.isArray(data.projects))data.projects=[];if(!Array.isArray(data.notes))data.notes=[];if(!data.ideasByCore)data.ideasByCore={};if(!data.projectIdeas)data.projectIdeas={};if(!Array.isArray(data.deletedCores))data.deletedCores=[];if(!Array.isArray(data.notes))data.notes=[];if(!data.coreIcons)data.coreIcons={};if(!Array.isArray(data.customCores))data.customCores=[];if(!Array.isArray(data.coreOrder))data.coreOrder=[];if(!Array.isArray(data.completionEvents))data.completionEvents=[];if(!Array.isArray(data.routines))data.routines=[];data.customCores.forEach(id=>{if(!cores.some(c=>c[0]===id))cores.push([id,data.coreNames?.[id]||'NÚCLEO',data.coreDescs?.[id]||'','custom','']);});
@@ -19,15 +20,31 @@ function initializeProgressTracking(){
   (data.tasks||[]).filter(t=>t&&t.done).forEach(t=>baseline.push(progressEntityKey('task',t.id)));
   (data.projects||[]).filter(p=>p&&p.completedAt).forEach(p=>baseline.push(progressEntityKey('project',p.id)));
   data.progressTracking={startedAt:Date.now(),baseline};
-  try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}
+  if(!dataIntegrityError){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
  }
 }
 initializeProgressTracking();
+if(!dataIntegrityError&&!data.schemaVersion){data.schemaVersion=1;try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
 
-function read(){try{return JSON.parse(localStorage.getItem(KEY))||{projects:[],tasks:[],sessions:[],notes:[]}}catch{return {projects:[],tasks:[],sessions:[],notes:[]}}}
+function read(){
+ try{
+  const raw=localStorage.getItem(KEY);
+  if(raw===null)return {projects:[],tasks:[],sessions:[],notes:[]};
+  const parsed=JSON.parse(raw);
+  if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Formato de datos inválido');
+  return parsed;
+ }catch(error){dataIntegrityError=true;return {projects:[],tasks:[],sessions:[],notes:[]}}
+}
 function save(){
- try{localStorage.setItem(KEY,JSON.stringify(data));setSaveStatus('Guardado','ok');return true}
- catch(e){setSaveStatus('Error al guardar','error');return false}
+ if(dataIntegrityError){setSaveStatus('Datos protegidos: importá una copia','error');return false;}
+ try{
+  const existing=localStorage.getItem(KEY),lastBackup=Number(localStorage.getItem(DATA_BACKUP_AT_KEY)||0);
+  if(existing&&Date.now()-lastBackup>6*60*60*1000){
+   try{JSON.parse(existing);localStorage.setItem(DATA_BACKUP_KEY,existing);localStorage.setItem(DATA_BACKUP_AT_KEY,String(Date.now()));}catch(e){}
+  }
+  data.schemaVersion=1;
+  localStorage.setItem(KEY,JSON.stringify(data));setSaveStatus('Guardado','ok');return true
+ }catch(e){setSaveStatus('Error al guardar','error');return false}
 }
 const DRAFT_KEY='hoy-drafts-v1';
 function setSaveStatus(label,state='ok'){
@@ -107,7 +124,7 @@ async function loadAdviceSources(){
  adviceLibrary.martin=m.items.filter(v=>v.text&&v.text.trim().split('\n').length>=3).map(v=>({text:v.text,ref:v.reference}));
  }catch(e){console.error('No se pudieron cargar las fuentes de Consejos',e)}
 }
-function chooseAdviceOnLaunch(){const seen=data.adviceSeen||{};data.adviceCurrent={};Object.keys(adviceLibrary).forEach(k=>{if(!adviceLibrary[k].length)return;let ids=seen[k]||[];if(ids.length>=adviceLibrary[k].length)ids=[];const pool=adviceLibrary[k].map((_,i)=>i).filter(i=>!ids.includes(i));const pick=pool[Math.floor(Math.random()*pool.length)];data.adviceCurrent[k]=pick;ids.push(pick);seen[k]=ids;});data.adviceSeen=seen;try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
+function chooseAdviceOnLaunch(){const seen=data.adviceSeen||{};data.adviceCurrent={};Object.keys(adviceLibrary).forEach(k=>{if(!adviceLibrary[k].length)return;let ids=seen[k]||[];if(ids.length>=adviceLibrary[k].length)ids=[];const pool=adviceLibrary[k].map((_,i)=>i).filter(i=>!ids.includes(i));const pick=pool[Math.floor(Math.random()*pool.length)];data.adviceCurrent[k]=pick;ids.push(pick);seen[k]=ids;});data.adviceSeen=seen;if(!dataIntegrityError){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}}
 function advicePage(){const order=['bible','martin','sanmartin'];return `<p class="eyebrow">CONSEJOS</p><h1>Consejos</h1><div class="advice-stack">${order.map(k=>{const v=adviceLibrary[k][data.adviceCurrent?.[k]??0]||{text:'No se pudo cargar este contenido.',ref:'Fuente no disponible'};return `<article class="advice-panel panel"><blockquote>“${safe(v.text)}”</blockquote><div class="small">${safe(v.ref)}</div></article>`}).join('')}</div>`}
 
 function showAllPriorities(){const list=[...data.tasks.filter(t=>!t.done&&t.priority==='Alta').map(t=>({kind:'task',item:t})),...data.missions.filter(m=>!(m.completedAt||m.done)&&!m.archivedCompleted&&m.priority==='Alta').map(m=>({kind:'mission',item:m}))].sort((a,b)=>(a.item.created||0)-(b.item.created||0));modal(`<h2>Todas las urgencias</h2>${list.map(({kind,item})=>{const p=project(item.projectId),m=kind==='mission'?item:(item.missionId?mission(item.missionId):null);return `<div class="item"><button class="text-button" onclick="closeModal();${m?`openMission('${m.id}')`:`openProject('${item.projectId}')`}">${safe(kind==='mission'?item.name:item.title)}</button><div class="small">${p?cname(p.core)+' · '+safe(p.name):'Proyecto'}${m&&kind==='task'?' · '+safe(m.name):''} · ${kind==='mission'?'Misión':'Tarea de la misión'}</div></div>`}).join('')||'<p class="muted">No hay urgencias pendientes.</p>'}<div class="actions"><button class="btn ghost" onclick="closeModal()">Cerrar</button></div>`) }
@@ -157,7 +174,27 @@ function calLinkMission(id){const m=mission(id);if(!m)return;calNewForm('mission
 function calScheduleMission(id){const m=mission(id);if(!m)return;calNewForm('mission');const sel=document.getElementById('calMission');if(sel)sel.value=id}
 function calOpenTarget(id){const x=data.calendarItems.find(i=>i.id===id);if(!x)return;if(x.kind==='mission'&&x.missionId&&mission(x.missionId)){openMission(x.missionId);return;}const title=String(x.title||'').trim().toLocaleLowerCase('es');if(!title)return;const p=data.projects.find(item=>String(item.name||'').trim().toLocaleLowerCase('es')===title);if(p){openProject(p.id);return;}} function calItemOptions(id){const x=data.calendarItems.find(i=>i.id===id);if(!x)return;const linked=x.kind==='mission';modal(`<h2>Elemento del calendario</h2><p>${calEsc(linked?(mission(x.missionId)?.name||'Misión vinculada'):x.title)}</p><p class="small muted">${linked?'Quitarla del calendario no elimina ni modifica la misión.':'Eliminarlo solo afecta al calendario.'}</p><div class="actions"><button class="btn danger" onclick="calDeleteItem('${id}')">${linked?'Quitar del calendario':'Eliminar elemento'}</button><button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`)}
 function calDeleteItem(id){const x=data.calendarItems.find(i=>i.id===id);if(!x)return;const linked=x.kind==='mission';if(!confirm(linked?'¿Quitar esta misión del calendario? La misión seguirá existiendo en su proyecto.':'¿Eliminar este elemento del calendario?'))return;data.calendarItems=data.calendarItems.filter(i=>i.id!==id);save();closeModal();render()}
-function calToggleDone(id,day){const x=data.calendarItems.find(i=>i.id===id);if(!x)return;if(!x.doneDates)x.doneDates=[];if(x.kind==='mission'){const choice=confirm('¿También querés completar la misión en HOY?\n\nAceptar: completar en HOY.\nCancelar: marcar solamente en el calendario.');if(choice){const m=mission(x.missionId);if(m){m.done=true;m.completedAt=Date.now()}}}if(x.doneDates.includes(day))x.doneDates=x.doneDates.filter(d=>d!==day);else x.doneDates.push(day);save();render()}
+function calToggleDone(id,day){
+ const x=data.calendarItems.find(i=>i.id===id);if(!x)return;
+ if(!Array.isArray(x.doneDates))x.doneDates=[];
+ const alreadyMarked=x.doneDates.includes(day);
+ if(alreadyMarked){x.doneDates=x.doneDates.filter(d=>d!==day);if(!save())return;render();return;}
+ let completedMission=null;
+ if(x.kind==='mission'){
+  const choice=confirm('¿También querés completar la misión en HOY?\n\nAceptar: completar en HOY.\nCancelar: marcar solamente en el calendario.');
+  if(choice){
+   const m=mission(x.missionId);
+   if(m&&!m.done&&!m.completedAt){
+    const completedAt=Date.now();m.done=true;m.completedAt=completedAt;m.doneAt=completedAt;
+    data.v50LastProductiveAt=completedAt;recordProgressCompletion('mission',m);addCompletionEvent('mission','completed',m.name);completedMission=m;
+   }
+  }
+ }
+ x.doneDates.push(day);
+ if(!save())return;
+ if(completedMission)celebrate('mission');
+ render();
+}
 
 function coreTile(c,index=0){const color=data.coreColors?.[c[0]]||defaultCoreColor(c[0]),list=activeCores();return `<div class="core-tile" style="--core-color:${color}" role="button" tabindex="0" onclick="showCore('${c[0]}')" onkeydown="if(event.key==='Enter'){showCore('${c[0]}')}"><div class="core-tile-copy"><strong>${safe(coreName(c[0]))}</strong><span class="core-description">${safe(coreDesc(c[0]))}</span></div><div class="core-tile-actions"><button onclick="event.stopPropagation();moveCore('${c[0]}',-1)" ${index===0?'disabled':''} aria-label="Subir núcleo">↑</button><button onclick="event.stopPropagation();moveCore('${c[0]}',1)" ${index===list.length-1?'disabled':''} aria-label="Bajar núcleo">↓</button><button onclick="event.stopPropagation();editCore('${c[0]}')" aria-label="Editar núcleo">✎</button></div></div>`}
 function defaultCoreColor(k){return ({tomas:'#91b9c7',asoka:'#86a9c7',ruby:'#c89ca7',godd:'#c9a66d'})[k]||'#c99b4b'}
@@ -578,6 +615,7 @@ function v50CheckTimeMilestones(){
  }
 }
 function v50TimeTick(forceElapsed=false){
+ if(dataIntegrityError)return;
  const now=Date.now(),record=v50EnsureDailyTime(),visible=document.visibilityState==='visible';
  if(visible||forceElapsed){const delta=Math.max(0,Math.min(now-v50LastTick,60000));record.totalMs+=delta;}
  v50LastTick=now;
@@ -597,11 +635,11 @@ function initV50Tracking(){
 }
 
 function initAttention(){refreshBrain();checkReminderAlerts();checkAttentionPrompts();initV50Tracking();setInterval(()=>{refreshBrain();checkReminderAlerts();checkV50Devil();checkV50PeriodicAttention()},30000)}
-function exportData(){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='hoy-copia-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href)}
-function importData(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!Array.isArray(x.projects)||!Array.isArray(x.tasks))throw 0;if(confirm('Esto reemplazará los datos actuales. ¿Continuar?')){data={...x,projects:x.projects,tasks:x.tasks,sessions:x.sessions||[],missions:x.missions||[],notes:x.notes||[],ideasByCore:x.ideasByCore||{},deletedCores:x.deletedCores||[]};save();render();alert('Copia restaurada.')}}catch{alert('El archivo no parece una copia válida de HOY.')}};r.readAsText(f)}
+function exportData(){if(dataIntegrityError){alert('No se puede exportar una copia desde datos ilegibles. Restaurá primero una copia JSON válida.');return;}const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='hoy-copia-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href)}
+function importData(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!Array.isArray(x.projects)||!Array.isArray(x.tasks))throw 0;if(confirm('Esto reemplazará los datos actuales. ¿Continuar?')){data={...x,projects:x.projects,tasks:x.tasks,sessions:x.sessions||[],missions:x.missions||[],notes:x.notes||[],ideasByCore:x.ideasByCore||{},deletedCores:x.deletedCores||[],schemaVersion:1};dataIntegrityError=false;if(save()){render();alert('Copia restaurada.')}}}catch{alert('El archivo no parece una copia válida de HOY.')}};r.readAsText(f)}
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;render()}));
-loadAdviceSources().then(()=>{chooseAdviceOnLaunch();initTheme();render();initAttention();});
-window.addEventListener('pagehide',()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}});
+loadAdviceSources().then(()=>{chooseAdviceOnLaunch();initTheme();render();initAttention();if(dataIntegrityError)alert('HOY no pudo leer tus datos guardados. Para protegerlos, no va a sobrescribirlos. Entrá a Configuración y restaurá una copia JSON válida.');});
+window.addEventListener('pagehide',()=>{if(dataIntegrityError)return;try{data.schemaVersion=1;localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}});
 if('serviceWorker' in navigator && location.protocol!=='file:'){
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!window.__hoySwReloading){window.__hoySwReloading=true;location.reload();}});
  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});
@@ -841,4 +879,3 @@ function unpinMission(type,id){
  data.pinnedShortcuts=(data.pinnedShortcuts||[]).filter(x=>!(x.type===type&&x.id===id));
  if(!save())return;managePinnedMissions();render();
 }
-
