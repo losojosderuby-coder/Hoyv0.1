@@ -213,3 +213,33 @@ Versión: V49. Caché: hoy-cache-v55.
 - Se elimina del formulario el selector residual de Misión.
 - Historial: la función activa historyPage muestra Actividad registrada como disclosure con tres puntos. Al desplegar aparece el registro completo y la acción «Borrar actividad registrada»; los botones de borrar registros individuales se mantienen.
 - No se altera el sistema de conteo mensual.
+
+
+HOY V50 — actualización incremental sobre el archivo HOY_V49(1).zip recibido
+- Versión declarada en la aplicación y en el manifiesto: V50.
+- Se conserva la clave de almacenamiento hoy-data-v1.
+- Service Worker actualizado a hoy-cache-v56.
+
+CAMBIOS V50
+1. Calendario: el nombre de una misión vinculada abre directamente su misión. El nombre de un elemento de calendario abre directamente un proyecto si coincide exactamente con el nombre de un proyecto existente. Los nombres de núcleos no tienen navegación directa.
+2. Carpetas de proyectos: los contadores de General, Sin carpeta y cada carpeta cuentan solo misiones activas; excluyen misiones completadas y archivadas. No se borran ni modifican misiones.
+3. Tu atención: se programan recordatorios internos cada 4 días para revisar Ideas, cada 10 días para ordenar el espacio de trabajo y cada 8 días el mensaje motivacional elegido. Se muestran con identidad del perrito.
+4. Tiempo de actividad: se acumula mientras el documento de HOY está visible/en primer plano, se pausa al quedar en segundo plano y se conserva entre sesiones del mismo día. Mensajes al alcanzar 1, 3 y 6 horas, una vez por día cada uno.
+5. Diablito: si pasan más de 7 días sin completar una misión ni finalizar un proyecto, aparece el mensaje sarcástico al regresar/abrir HOY. Abrir la app o revisar tareas no actualiza la fecha de progreso.
+
+CONSERVACIÓN
+- No se cambia hoy-data-v1 ni se reinician los datos.
+- Se mantiene el historial y los eventos de finalización existentes.
+- No se implementan notificaciones push del sistema operativo.
+
+VALIDACIONES
+- Sintaxis JavaScript del código ejecutado desde index.html: verificada con Node.js.
+- Sintaxis del Service Worker: verificada con Node.js.
+- inline.js sincronizado byte por byte con el script embebido de index.html.
+- Manifiesto JSON válido.
+- Integridad del ZIP y presencia de recursos locales: verificadas.
+
+LIMITACIONES
+- No se ejecutó una prueba end-to-end en Safari/iPhone ni se pudo simular el ciclo real de suspensión/reanudación de iOS.
+- El tiempo medido es tiempo de primer plano de la PWA según la visibilidad del documento; no mide atención humana ni interacción física.
+- El acceso directo a proyectos desde calendario se resuelve por coincidencia exacta del nombre del elemento con el nombre de un proyecto; no se altera el modelo de datos de los elementos del calendario.

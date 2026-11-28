@@ -1,7 +1,7 @@
 
 
 const KEY='hoy-data-v1';
-const APP_VERSION='V49';
+const APP_VERSION='V50';
 // Interruptor técnico en este archivo: false oculta Calendario para todos los usuarios.
 // No borra datos; al volver a true, el calendario reaparece.
 const HOY_CONFIG={modules:{calendarEnabled:true}};
@@ -144,7 +144,7 @@ return `<div class="cal-head"><div><p class="small">ORGANIZACIÓN</p><h1>Calenda
 function calWeekView(){const start=new Date(calDate);start.setDate(start.getDate()-((start.getDay()+6)%7));return `<div class="cal-week-list">${Array.from({length:7},(_,i)=>{const d=new Date(start);d.setDate(start.getDate()+i);const iso=calISO(d),it=calItemsForDay(iso);return `<button class="cal-week-row ${iso===calISO(calDate)?'is-selected':''}" onclick="calSelect('${iso}')"><b>${d.toLocaleDateString('es-AR',{weekday:'short',day:'numeric'})}</b><span>${it.length?it.map(x=>calEsc(x.title)).join(' · '):'—'}</span></button>`}).join('')}</div>`}
 function calMove(n){if(calView==='day')calDate.setDate(calDate.getDate()+n);else if(calView==='week')calDate.setDate(calDate.getDate()+7*n);else calDate.setMonth(calDate.getMonth()+n);render()}
 function calSelect(v){calDate=calParse(v);render()}
-function calItemRow(x,day){const linked=x.kind==='mission',label=linked?(mission(x.missionId)?.name||'Misión vinculada'):x.title;return `<div class="cal-item"><span class="cal-dot ${x.core||'neutral'} ${x.kind}"></span><div class="cal-item-main"><b>${calEsc(label)}</b><span>${linked?'Misión':calTypes[x.kind]?.[0]||'Elemento'}${x.time?' · '+x.time:''}${x.repeat&&x.repeat!=='none'?' · Repite':''}</span></div><div class="cal-item-actions"><button class="text-button" onclick="calToggleDone('${x.id}','${day}')">${x.doneDates?.includes(day)?'Hecho ✓':'Marcar'}</button><button onclick="calItemOptions('${x.id}')" aria-label="Opciones del elemento">⋯</button></div></div>`}
+function calItemRow(x,day){const linked=x.kind==='mission',label=linked?(mission(x.missionId)?.name||'Misión vinculada'):x.title;return `<div class="cal-item"><span class="cal-dot ${x.core||'neutral'} ${x.kind}"></span><div class="cal-item-main"><b class="cal-item-link" role="link" tabindex="0" onclick="calOpenTarget('${x.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();calOpenTarget('${x.id}')}" style="cursor:pointer">${calEsc(label)}</b><span>${linked?'Misión':calTypes[x.kind]?.[0]||'Elemento'}${x.time?' · '+x.time:''}${x.repeat&&x.repeat!=='none'?' · Repite':''}</span></div><div class="cal-item-actions"><button class="text-button" onclick="calToggleDone('${x.id}','${day}')">${x.doneDates?.includes(day)?'Hecho ✓':'Marcar'}</button><button onclick="calItemOptions('${x.id}')" aria-label="Opciones del elemento">⋯</button></div></div>`}
 function newCalendarItem(){modal(`<h2>Nuevo elemento</h2><div class="cal-type-choices"><button class="btn secondary" onclick="calNewForm('mission')">◎ Vincular misión existente</button><button class="btn secondary" onclick="calNewMissionForm()">＋ Crear misión</button><button class="btn secondary" onclick="calNewForm('event')">▣ Evento</button><button class="btn secondary" onclick="calNewForm('activity')">◉ Actividad</button><button class="btn secondary" onclick="calNewForm('note')">✎ Anotación</button></div>`)}
 function calBaseFields(core='neutral'){return `<label>Fecha</label><input id="calDate" type="date" value="${calISO(calDate)}"><label>Hora (opcional)</label><input id="calTime" type="time"><label>Repetir</label><select id="calRepeat" onchange="document.getElementById('calRepeatExtra').hidden=this.value==='none'"><option value="none">No repetir</option><option value="daily">Todos los días</option><option value="weekly">Todas las semanas</option><option value="monthly">Todos los meses</option><option value="custom">Personalizada</option></select><div id="calRepeatExtra" hidden><label>Repetir cada (días)</label><input id="calInterval" type="number" min="1" value="2"><label>Hasta (opcional)</label><input id="calUntil" type="date"></div><label class="cal-check"><input id="calReminder" type="checkbox" checked> Recordatorio activado</label>`}
 function calNewForm(kind){const isMission=kind==='mission',available=data.missions.filter(m=>!m.archived&&!m.done&&!m.completedAt);modal(`<h2>${isMission?'Vincular misión existente':'Nuevo '+calTypes[kind][0].toLowerCase()}</h2>${isMission?`<label>Misión existente</label><select id="calMission">${available.map(m=>`<option value="${m.id}">${calEsc(m.name||m.title)} · ${calEsc(coreName(project(m.projectId)?.core||'neutral'))}</option>`).join('')}</select><p class="small muted">Se conserva el núcleo y proyecto que ya tiene asignados. No se modifican.</p>`:`<label>Nombre</label><input id="calTitle" placeholder="¿Qué querés agendar?" maxlength="100"><label>Núcleo (opcional)</label><select id="calCore"><option value="neutral">Sin núcleo</option>${activeCores().map(c=>`<option value="${c[0]}">${calEsc(coreName(c[0]))}</option>`).join('')}</select>`}${calBaseFields()}<div class="actions"><button class="btn" onclick="calSave('${kind}')">Guardar</button><button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`)}
@@ -155,7 +155,7 @@ function calSaveNewMission(){const pid=document.getElementById('calNewProject').
 function calSave(kind){const v=calReadSchedule();if(!v.date)return alert('Elegí una fecha.');const linked=kind==='mission',m=linked?mission(document.getElementById('calMission').value):null,title=linked?(m?.name||m?.title||'Misión'):(document.getElementById('calTitle').value.trim());if(!linked&&!title)return alert('Escribí un nombre.');if(linked&&data.calendarItems.some(x=>x.kind==='mission'&&x.missionId===m.id))return alert('Esta misión ya está agendada.');const core=linked?(project(m?.projectId)?.core||'neutral'):document.getElementById('calCore').value;data.calendarItems.push({id:uid(),kind,title,missionId:m?.id||null,date:v.date,time:v.time,core,repeat:v.repeat,interval:v.interval,until:v.until,reminder:v.reminder,doneDates:[],created:Date.now()});save();closeModal();calDate=calParse(v.date);tab='calendar';render()}
 function calLinkMission(id){const m=mission(id);if(!m)return;calNewForm('mission');const sel=document.getElementById('calMission');if(sel)sel.value=id}
 function calScheduleMission(id){const m=mission(id);if(!m)return;calNewForm('mission');const sel=document.getElementById('calMission');if(sel)sel.value=id}
-function calItemOptions(id){const x=data.calendarItems.find(i=>i.id===id);if(!x)return;const linked=x.kind==='mission';modal(`<h2>Elemento del calendario</h2><p>${calEsc(linked?(mission(x.missionId)?.name||'Misión vinculada'):x.title)}</p><p class="small muted">${linked?'Quitarla del calendario no elimina ni modifica la misión.':'Eliminarlo solo afecta al calendario.'}</p><div class="actions"><button class="btn danger" onclick="calDeleteItem('${id}')">${linked?'Quitar del calendario':'Eliminar elemento'}</button><button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`)}
+function calOpenTarget(id){const x=data.calendarItems.find(i=>i.id===id);if(!x)return;if(x.kind==='mission'&&x.missionId&&mission(x.missionId)){openMission(x.missionId);return;}const title=String(x.title||'').trim().toLocaleLowerCase('es');if(!title)return;const p=data.projects.find(item=>String(item.name||'').trim().toLocaleLowerCase('es')===title);if(p){openProject(p.id);return;}} function calItemOptions(id){const x=data.calendarItems.find(i=>i.id===id);if(!x)return;const linked=x.kind==='mission';modal(`<h2>Elemento del calendario</h2><p>${calEsc(linked?(mission(x.missionId)?.name||'Misión vinculada'):x.title)}</p><p class="small muted">${linked?'Quitarla del calendario no elimina ni modifica la misión.':'Eliminarlo solo afecta al calendario.'}</p><div class="actions"><button class="btn danger" onclick="calDeleteItem('${id}')">${linked?'Quitar del calendario':'Eliminar elemento'}</button><button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`)}
 function calDeleteItem(id){const x=data.calendarItems.find(i=>i.id===id);if(!x)return;const linked=x.kind==='mission';if(!confirm(linked?'¿Quitar esta misión del calendario? La misión seguirá existiendo en su proyecto.':'¿Eliminar este elemento del calendario?'))return;data.calendarItems=data.calendarItems.filter(i=>i.id!==id);save();closeModal();render()}
 function calToggleDone(id,day){const x=data.calendarItems.find(i=>i.id===id);if(!x)return;if(!x.doneDates)x.doneDates=[];if(x.kind==='mission'){const choice=confirm('¿También querés completar la misión en HOY?\n\nAceptar: completar en HOY.\nCancelar: marcar solamente en el calendario.');if(choice){const m=mission(x.missionId);if(m){m.done=true;m.completedAt=Date.now()}}}if(x.doneDates.includes(day))x.doneDates=x.doneDates.filter(d=>d!==day);else x.doneDates.push(day);save();render()}
 
@@ -286,7 +286,7 @@ function openProject(pid){
  currentProject=pid;const p=project(pid);if(!p)return;tab='project';touchCore(p.core,pid);
  const allMs=data.missions.filter(m=>m.projectId===pid).slice(),ms=sortMissions(allMs.filter(m=>!(m.completedAt||m.done)&&!m.archivedCompleted),missionSortMode(pid)),doneMs=allMs.filter(m=>!!(m.completedAt||m.done)&&!m.archivedCompleted),archivedMs=allMs.filter(m=>!!m.archivedCompleted);
  const oldTasks=data.tasks.filter(t=>t.projectId===pid&&!t.missionId),folders=projectMissionFolders(pid),activeFolder=projectFolderFilter[pid]||'';
- const folderCountMissions=allMs.filter(m=>!m.archivedCompleted),looseCount=folderCountMissions.filter(m=>!m.folderId).length;
+ const folderCountMissions=allMs.filter(m=>!(m.completedAt||m.done)&&!m.archivedCompleted&&!m.archived),looseCount=folderCountMissions.filter(m=>!m.folderId).length;
  const visibleMs=activeFolder==='__none__'?ms.filter(m=>!m.folderId):(activeFolder?ms.filter(m=>m.folderId===activeFolder):ms);
  const activeFolderName=!activeFolder?'General':activeFolder==='__none__'?'Sin carpeta':(folders.find(f=>f.id===activeFolder)?.name||'Carpeta');const folderShortcuts=`<div class="folder-toolbar"><h3>Carpetas</h3><button class="folder-dots" aria-label="Ver carpetas" onclick="toggleProjectFolders('${pid}')">···</button></div><div class="folder-current small">Mostrando: <b>${safe(activeFolderName)}</b></div><div class="folder-menu" id="folderMenu-${pid}" hidden><button class="folder-menu-item" onclick="newProjectMissionFolder('${pid}')">＋ Nueva carpeta</button><button class="folder-menu-item ${!activeFolder?'selected':''}" onclick="setProjectFolderFilter('${pid}','')"><span class="folder-count">${folderCountMissions.length}</span><span class="folder-label">📂 General</span></button><button class="folder-menu-item ${activeFolder==='__none__'?'selected':''}" onclick="setProjectFolderFilter('${pid}','__none__')"><span class="folder-count">${looseCount}</span><span class="folder-label">📁 Sin carpeta</span></button>${folders.map(f=>{const count=folderCountMissions.filter(m=>m.folderId===f.id).length;return `<div class="folder-menu-row"><button class="folder-menu-item ${activeFolder===f.id?'selected':''}" onclick="setProjectFolderFilter('${pid}','${f.id}')"><span class="folder-count">${count}</span><span class="folder-label">📁 ${safe(f.name)}</span></button><button class="folder-shortcut-edit" onclick="editProjectMissionFolder('${f.id}')" aria-label="Editar carpeta">✎</button></div>`}).join('')}</div>`;
  document.getElementById('app').innerHTML=`<button class="btn ghost" onclick="showCore('${p.core}')">← ${cname(p.core)}</button><p class="eyebrow">${cname(p.core)} / PROYECTO</p><div class="headline"><h1>${safe(p.name)}</h1><button class="edit-icon" onclick="editProject('${p.id}')">✎</button></div><p class="muted">${safe(p.description||'')}</p>${p.completedAt?`<span class="tag">PROYECTO TERMINADO · ${fmt(p.completedAt)}</span>`:''}
@@ -430,8 +430,8 @@ function setProgressMonth(value){
 function addCompletionEvent(kind,action,label){if(!Array.isArray(data.completionEvents))data.completionEvents=[];data.completionEvents.push({id:uid(),kind,action,label,at:Date.now()});}
 function deleteCompletionEvent(id){if(!confirm('¿Eliminar este registro del historial? La misión o tarea conservará su estado.'))return;data.completionEvents=(data.completionEvents||[]).filter(e=>e.id!==id);if(!save())return;render()}
 function clearCompletionLog(){if(!confirm('¿Borrar todo el registro de finalizaciones? Esto no modificará el estado de misiones, tareas ni proyectos.'))return;data.completionEvents=[];if(!save())return;render()}
-function toggleMissionComplete(mid){const m=mission(mid);if(!m)return;const reopening=!!(m.completedAt||m.done);if(reopening){m.completedAt=null;m.done=false;addCompletionEvent('mission','reopened',m.name)}else{m.completedAt=Date.now();m.done=true;m.doneAt=Date.now();recordProgressCompletion('mission',m);addCompletionEvent('mission','completed',m.name)}if(!save())return;if(!reopening)celebrate('mission');openMission(mid)}
-function toggleProjectComplete(pid){const p=project(pid);if(!p)return;const reopening=!!p.completedAt;if(reopening){p.completedAt=null;p.archived=false;addCompletionEvent('project','reopened',p.name);if(!save())return;openProject(pid)}else{if(!confirm('¿Finalizar y archivar este proyecto? Lo vas a encontrar en Historial → Proyectos terminados.'))return;p.completedAt=Date.now();p.archived=true;recordProgressCompletion('project',p);addCompletionEvent('project','completed',p.name);if(data.lastMovement?.projectId===pid)data.lastMovement=null;if(!save())return;tab='history';render();celebrate('project')}}
+function toggleMissionComplete(mid){const m=mission(mid);if(!m)return;const reopening=!!(m.completedAt||m.done);if(reopening){m.completedAt=null;m.done=false;addCompletionEvent('mission','reopened',m.name)}else{m.completedAt=Date.now();m.done=true;m.doneAt=Date.now();data.v50LastProductiveAt=Date.now();recordProgressCompletion('mission',m);addCompletionEvent('mission','completed',m.name)}if(!save())return;if(!reopening)celebrate('mission');openMission(mid)}
+function toggleProjectComplete(pid){const p=project(pid);if(!p)return;const reopening=!!p.completedAt;if(reopening){p.completedAt=null;p.archived=false;addCompletionEvent('project','reopened',p.name);if(!save())return;openProject(pid)}else{if(!confirm('¿Finalizar y archivar este proyecto? Lo vas a encontrar en Historial → Proyectos terminados.'))return;p.completedAt=Date.now();p.archived=true;data.v50LastProductiveAt=Date.now();recordProgressCompletion('project',p);addCompletionEvent('project','completed',p.name);if(data.lastMovement?.projectId===pid)data.lastMovement=null;if(!save())return;tab='history';render();celebrate('project')}}
 function toggleTask(tid){const t=data.tasks.find(x=>x.id===tid);if(t){t.done=!t.done;t.completedAt=t.done?Date.now():null;if(t.done)recordProgressCompletion('task',t);if(t.missionId){const m=mission(t.missionId);if(m)m.lastActivityAt=Date.now()}addCompletionEvent('task',t.done?'completed':'reopened',t.title);if(!save())return;if(t.done)celebrate('task');if(currentMission)openMission(currentMission);else if(currentProject)openProject(currentProject);else render()}}
 function celebrate(kind){document.body.classList.remove('celebrate-'+kind);void document.body.offsetWidth;document.body.classList.add('celebrate-'+kind);setTimeout(()=>document.body.classList.remove('celebrate-'+kind),850)}
 function startSession(pid,mid=''){
@@ -514,9 +514,89 @@ function attentionOverdueSection(items){const rows=items.length?items.map(m=>{co
 function openAttention(){const today=calISO(new Date()),tomorrow=calISO(new Date(Date.now()+ATTENTION_DAY)),a=attentionDayItems(today),b=attentionDayItems(tomorrow),upcoming=attentionUpcomingItems(),overdue=attentionMissionItems();const future=upcoming.filter(x=>x.day!==today&&x.day!==tomorrow);const review=future.map(x=>`<div class="attention-row" role="button" tabindex="0" onclick="${x.type==='mission-review'?`attentionOpenTarget('mission-review','${x.id}')`:`attentionOpenTarget('calendar','${x.id}','${x.day}')`}"><span class="cal-dot ${x.core}"></span><div class="attention-row-main"><b>${calEsc(x.title)}</b><small>${attentionDateLabel(x.day)}</small></div><span>›</span></div>`).join('');const todaySection=attentionCalendarSection('HOY · '+attentionDateLabel(today),a);const tomorrowSection=b.length?attentionCalendarSection('MAÑANA · '+attentionDateLabel(tomorrow),b):'';const upcomingSection=future.length?`<section class="attention-section"><div class="row between"><h3>PRÓXIMAMENTE</h3><span class="small">${future.length}</span></div>${review}</section>`:'';const overdueSection=overdue.length?attentionOverdueSection(overdue):'';modal(`<div class="attention-modal-head"><span class="brain-symbol">🧠</span><h2>Tu atención</h2></div>${attentionProjectCard()}${todaySection}${tomorrowSection}${upcomingSection}${overdueSection}<div class="attention-actions"><button class="btn" onclick="attentionNewReminder()">＋ Crear recordatorio</button></div><div class="actions"><button class="btn ghost" onclick="closeModal()">Cerrar</button></div>`)}
 function attentionNewReminder(){if(!calendarIsAvailable())return alert('El calendario está desactivado en esta publicación.');calDate=new Date();modal(`<h2>Nuevo recordatorio</h2><label>¿Qué necesitás recordar?</label><input id="calTitle" placeholder="Escribí tu recordatorio" maxlength="100"><label>Núcleo (opcional)</label><select id="calCore"><option value="neutral">Sin núcleo</option>${activeCores().map(c=>`<option value="${c[0]}">${calEsc(coreName(c[0]))}</option>`).join('')}</select>${calBaseFields()}<div class="actions"><button class="btn" onclick="attentionSaveReminder()">Guardar recordatorio</button><button class="btn ghost" onclick="closeModal();openAttention()">Cancelar</button></div>`)}
 function attentionSaveReminder(){const title=document.getElementById('calTitle').value.trim(),v=calReadSchedule();if(!title)return alert('Escribí qué necesitás recordar.');if(!v.date)return alert('Elegí una fecha.');data.calendarItems.push({id:uid(),kind:'note',title,core:document.getElementById('calCore').value||'neutral',date:v.date,time:v.time,repeat:v.repeat,interval:v.interval,until:v.until,reminder:v.reminder,doneDates:[],created:Date.now()});if(!save())return;closeModal();calDate=calParse(v.date);tab='calendar';render()}
-function checkReminderAlerts(){const today=calISO(new Date()),items=attentionCalendarItems(today);if(!items.length)return;const key='hoy-reminder-alert-'+today;let shown=[];try{shown=JSON.parse(sessionStorage.getItem(key)||'[]')}catch(e){}const due=items.filter(x=>{const original=(data.calendarItems||[]).find(z=>z.id===x.id);const hour=original?.time||'09:00';return hour<=new Date().toTimeString().slice(0,5)&&!shown.includes(x.id)});if(!due.length)return;shown.push(...due.map(x=>x.id));try{sessionStorage.setItem(key,JSON.stringify(shown))}catch(e){}const banner=document.getElementById('reminderBanner');if(banner){banner.innerHTML=`<b>🧠 Tenés ${due.length} recordatorio(s)</b><button onclick="openAttention()">Ver</button><button aria-label="Cerrar" onclick="this.parentElement.hidden=true">×</button>`;banner.hidden=false}}
-function checkAttentionPrompts(){const now=Date.now();if(!data.attentionMeta)data.attentionMeta={};const meta=data.attentionMeta,overdue=attentionMissionItems(),projects=attentionProjectNudge();const missionDue=overdue.length&&(!meta.lastMissionNudgeAt||now-meta.lastMissionNudgeAt>=7*ATTENTION_DAY);const projectDue=projects&&(!meta.lastProjectNudgeAt||now-meta.lastProjectNudgeAt>=7*ATTENTION_DAY);if(!missionDue&&!projectDue)return;const banner=document.getElementById('reminderBanner');if(!banner||!banner.hidden)return;const bits=[];if(missionDue){bits.push(`${overdue.length} misión(es) llevan más de una semana sin movimiento`);meta.lastMissionNudgeAt=now}if(projectDue){bits.push(`tenés ${projects.count} proyectos activos`);meta.lastProjectNudgeAt=now}if(!save())return;banner.innerHTML=`<b>🧠 Hey, perrito. ${bits.join(' y ')}.</b><button onclick="openAttention()">Revisar</button><button aria-label="Cerrar" onclick="this.parentElement.hidden=true">×</button>`;banner.hidden=false}
-function initAttention(){refreshBrain();checkReminderAlerts();checkAttentionPrompts();setInterval(()=>{refreshBrain();checkReminderAlerts()},30000)}
+function checkReminderAlerts(){const today=calISO(new Date()),items=attentionCalendarItems(today);if(!items.length)return;const key='hoy-reminder-alert-'+today;let shown=[];try{shown=JSON.parse(sessionStorage.getItem(key)||'[]')}catch(e){}const due=items.filter(x=>{const original=(data.calendarItems||[]).find(z=>z.id===x.id);const hour=original?.time||'09:00';return hour<=new Date().toTimeString().slice(0,5)&&!shown.includes(x.id)});if(!due.length)return;shown.push(...due.map(x=>x.id));try{sessionStorage.setItem(key,JSON.stringify(shown))}catch(e){}const banner=document.getElementById('reminderBanner');if(banner){banner.innerHTML=`<b>🐶 Tenés ${due.length} recordatorio(s)</b><button onclick="openAttention()">Ver</button><button aria-label="Cerrar" onclick="this.parentElement.hidden=true">×</button>`;banner.hidden=false}}
+function checkAttentionPrompts(){const now=Date.now();if(!data.attentionMeta)data.attentionMeta={};const meta=data.attentionMeta,overdue=attentionMissionItems(),projects=attentionProjectNudge();const missionDue=overdue.length&&(!meta.lastMissionNudgeAt||now-meta.lastMissionNudgeAt>=7*ATTENTION_DAY);const projectDue=projects&&(!meta.lastProjectNudgeAt||now-meta.lastProjectNudgeAt>=7*ATTENTION_DAY);if(!missionDue&&!projectDue)return;const banner=document.getElementById('reminderBanner');if(!banner||!banner.hidden)return;const bits=[];if(missionDue){bits.push(`${overdue.length} misión(es) llevan más de una semana sin movimiento`);meta.lastMissionNudgeAt=now}if(projectDue){bits.push(`tenés ${projects.count} proyectos activos`);meta.lastProjectNudgeAt=now}if(!save())return;banner.innerHTML=`<b>🐶 Hey, perrito. ${bits.join(' y ')}.</b><button onclick="openAttention()">Revisar</button><button aria-label="Cerrar" onclick="this.parentElement.hidden=true">×</button>`;banner.hidden=false}
+
+const V50_DAY=86400000;
+let v50LastTick=Date.now();
+function v50Banner(message,actionText,actionCode){
+ const banner=document.getElementById('reminderBanner');
+ if(!banner||!banner.hidden)return false;
+ banner.innerHTML=`<b>${message}</b>${actionText?`<button onclick="${actionCode}">${actionText}</button>`:''}<button aria-label="Cerrar" onclick="this.parentElement.hidden=true">×</button>`;
+ banner.hidden=false;return true;
+}
+function v50ProductiveBaseline(){
+ if(data.v50LastProductiveAt)return data.v50LastProductiveAt;
+ const events=(data.completionEvents||[]).filter(e=>e&&e.action==='completed'&&(e.kind==='mission'||e.kind==='project')&&Number(e.at)>0);
+ let latest=events.reduce((n,e)=>Math.max(n,Number(e.at)||0),0);
+ if(!latest){
+  latest=[...(data.missions||[]).filter(m=>m&&(m.done||m.completedAt)),...(data.projects||[]).filter(p=>p&&p.completedAt)].reduce((n,x)=>Math.max(n,Number(x.completedAt||x.doneAt)||0),0);
+ }
+ data.v50LastProductiveAt=latest||Date.now();save();return data.v50LastProductiveAt;
+}
+function checkV50Devil(){
+ const last=v50ProductiveBaseline(),meta=data.v50AttentionMeta||(data.v50AttentionMeta={});
+ if(Date.now()-last<=7*V50_DAY||meta.devilShownFor===last)return false;
+ if(v50Banner('😈 Ah, mirá quién decidió volver. Veo que estuviste disfrutando de tu tiempo libre. ¿Por qué mejor no te vas a distraer un rato más? Total, tus sueños y tus metas pueden esperar, ¿no?')){meta.devilShownFor=last;save();return true;}
+ return false;
+}
+function checkV50PeriodicAttention(){
+ const now=Date.now(),meta=data.v50AttentionMeta||(data.v50AttentionMeta={});
+ const reminders=[
+  {key:'ideas',days:4,message:'🐶 Eh, perrito, recordá mirar tus ideas. Quizás hay algo interesante ahí.',action:"tab='ideas';render()",label:'Ver ideas'},
+  {key:'order',days:10,message:'🐶 Recordá mantener tus núcleos, proyectos y misiones ordenados. Un espacio de trabajo ordenado te ayuda a tener más claro qué hacer.',action:"tab='cores';render()",label:'Ordenar espacio'},
+  {key:'motivation',days:8,message:'🐶 Seguí metiéndole. Roma no se construyó en un día.',action:"tab='today';render()",label:'Volver a Hoy'}
+ ];
+ for(const item of reminders){
+  const field='last_'+item.key;
+  if(!meta[field]){meta[field]=now;save();continue;}
+  if(now-meta[field]>=item.days*V50_DAY){
+   if(v50Banner(item.message,item.label,item.action)){meta[field]=now;save();return true;}
+   return false;
+  }
+ }
+ return false;
+}
+function v50EnsureDailyTime(){
+ const d=new Date(),today=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+ if(!data.v50DailyTime||data.v50DailyTime.date!==today)data.v50DailyTime={date:today,totalMs:0,shown:{}};
+ if(!data.v50DailyTime.shown)data.v50DailyTime.shown={};
+ return data.v50DailyTime;
+}
+function v50CheckTimeMilestones(){
+ const record=v50EnsureDailyTime(),hours=record.totalMs/3600000;
+ const milestones=[
+  {hours:1,key:'one',message:'🐶 Dale, venís bien, no la aflojes'},
+  {hours:3,key:'three',message:'🐶 Ah, estás comprometido en serio. Bien ahí'},
+  {hours:6,key:'six',message:'🐶 Si seguís trabajando así vas a conquistar el mundo cuando quieras'}
+ ];
+ for(const milestone of milestones){
+  if(hours>=milestone.hours&&!record.shown[milestone.key]){
+   if(v50Banner(milestone.message)){record.shown[milestone.key]=true;save();return;}
+   return;
+  }
+ }
+}
+function v50TimeTick(forceElapsed=false){
+ const now=Date.now(),record=v50EnsureDailyTime(),visible=document.visibilityState==='visible';
+ if(visible||forceElapsed){const delta=Math.max(0,Math.min(now-v50LastTick,60000));record.totalMs+=delta;}
+ v50LastTick=now;
+ v50CheckTimeMilestones();
+ try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}
+}
+function initV50Tracking(){
+ v50LastTick=Date.now();v50EnsureDailyTime();v50ProductiveBaseline();
+ document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden')v50TimeTick(true);
+  else{v50LastTick=Date.now();checkV50Devil();checkV50PeriodicAttention();}
+ });
+ window.addEventListener('pagehide',()=>v50TimeTick());
+ setInterval(v50TimeTick,10000);
+ checkV50Devil();
+ checkV50PeriodicAttention();
+}
+
+function initAttention(){refreshBrain();checkReminderAlerts();checkAttentionPrompts();initV50Tracking();setInterval(()=>{refreshBrain();checkReminderAlerts();checkV50Devil();checkV50PeriodicAttention()},30000)}
 function exportData(){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='hoy-copia-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href)}
 function importData(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!Array.isArray(x.projects)||!Array.isArray(x.tasks))throw 0;if(confirm('Esto reemplazará los datos actuales. ¿Continuar?')){data={...x,projects:x.projects,tasks:x.tasks,sessions:x.sessions||[],missions:x.missions||[],notes:x.notes||[],ideasByCore:x.ideasByCore||{},deletedCores:x.deletedCores||[]};save();render();alert('Copia restaurada.')}}catch{alert('El archivo no parece una copia válida de HOY.')}};r.readAsText(f)}
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;render()}));
