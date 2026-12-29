@@ -1,4 +1,4 @@
-const CACHE = 'hoy-cache-v57';
+const CACHE = 'hoy-cache-v58';
 const FILES = [
   './',
   './index.html',
